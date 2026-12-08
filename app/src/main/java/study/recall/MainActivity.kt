@@ -3,11 +3,16 @@ package study.recall
 import android.os.Bundle
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -44,15 +49,17 @@ private val LocalLabels = staticCompositionLocalOf<android.content.res.Resources
 @Composable fun labelResource(id: Int, vararg args: Any): String =
     if(args.isEmpty()) LocalLabels.current.getString(id) else LocalLabels.current.getString(id,*args)
 
+@Composable internal fun appLocale(): Locale = LocalLabels.current.configuration.locales[0]
+
 private fun fallback(dark: Boolean) = if (dark) darkColorScheme(
-    primary=Color(0xFFA5A6FF), onPrimary=Color(0xFF102C51),
-    background=Color(0xFF14141D), surface=Color(0xFF1D1D29),
+    primary=Color(0xFFD7BAFF), onPrimary=Color(0xFF102C51),
+    background=Color(0xFF1D1427), surface=Color(0xFF241A31),
     onSurface=Color(0xFFECF1FA), onBackground=Color(0xFFECF1FA),
     secondaryContainer=Color(0xFF302F56), onSecondaryContainer=Color(0xFFE5E3FF)
 ) else lightColorScheme(
-    primary=Color(0xFF6366F1), onPrimary=Color(0xFF101034), background=Color(0xFFF6F6FB),
+    primary=Color(0xFF6236D0), onPrimary=Color.White, background=Color(0xFFFAF4FF),
     surface=Color.White, onSurface=Color(0xFF181923), onBackground=Color(0xFF172944),
-    secondaryContainer=Color(0xFFE9E8FF), onSecondaryContainer=Color(0xFF363399)
+    secondaryContainer=Color(0xFFF1DEFF), onSecondaryContainer=Color(0xFF363399)
 )
 val palette: ColorScheme @Composable get() = MaterialTheme.colorScheme
 val ink: Color @Composable get() = palette.primary
@@ -93,11 +100,22 @@ class MainActivity : ComponentActivity() {
 @Composable fun Sub(title: String) = Text(title, style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
 @Composable fun Panel(color: Color = palette.surface, body: @Composable ColumnScope.() -> Unit) {
     Surface(modifier=Modifier.fillMaxWidth(), shape=RoundedCornerShape(16.dp), color=color, contentColor=palette.onSurface, border=BorderStroke(1.dp,palette.outlineVariant.copy(alpha=0.5f))) {
-        Column(Modifier.padding(18.dp), verticalArrangement=Arrangement.spacedBy(10.dp), content=body)
+        val fill=Brush.linearGradient(listOf(
+            androidx.compose.ui.graphics.lerp(color,LocalAccent.current.start,0.08f),
+            androidx.compose.ui.graphics.lerp(color,LocalAccent.current.end,0.045f)))
+        Column(Modifier.fillMaxWidth().background(fill).padding(18.dp), verticalArrangement=Arrangement.spacedBy(10.dp), content=body)
     }
 }
-@Composable fun Action(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min=52.dp), enabled=enabled, shape=RoundedCornerShape(16.dp)) { Text(label) }
+@Composable fun Action(label: String, enabled: Boolean = true, onGradient: Boolean = false, onClick: () -> Unit) {
+    val shape=RoundedCornerShape(16.dp)
+    val fill=if(enabled && !onGradient) Modifier.background(LocalAccent.current.brush()) else Modifier
+    Button(onClick,Modifier.fillMaxWidth().heightIn(min=52.dp).clip(shape).then(fill),
+        enabled=enabled,shape=shape,colors=ButtonDefaults.buttonColors(
+            containerColor=if(onGradient) Color(0xFFFFE6F4) else Color.Transparent,
+            contentColor=if(onGradient) Color(0xFF481450) else Color.White,
+            disabledContainerColor=palette.surfaceVariant)) {
+        Text(label,fontWeight=FontWeight.SemiBold)
+    }
 }
 @Composable fun Choices(labels: List<String>, selected: Int, select: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -122,14 +140,25 @@ class MainActivity : ComponentActivity() {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); vm.returnDue(now); delay(1000) } }
     val browsing = vm.queue == null && vm.quiz == null
-    Scaffold(containerColor=mist, contentWindowInsets=WindowInsets.safeDrawing, topBar={
+    val accent=Accent.values()[vm.tab]
+    CompositionLocalProvider(LocalAccent provides accent) {
+    val headerOnGradient=vm.tab==2
+    Scaffold(modifier=Modifier.background(ambientGradient(accent)),containerColor=Color.Transparent,
+        contentColor=palette.onBackground, contentWindowInsets=WindowInsets.safeDrawing, topBar={
         if (browsing) Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(start=20.dp, end=12.dp, top=8.dp),
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=14.dp,vertical=6.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .then(if(headerOnGradient) Modifier.background(accent.brush()) else Modifier)
+                .padding(start=14.dp,end=6.dp),
             verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.SpaceBetween
         ) {
-            Head(if(vm.tab==2) labelResource(R.string.mini_quizzes) else sections[vm.tab])
-            FilledTonalIconButton(openSettings) {
+            Text(if(vm.tab==2) labelResource(R.string.mini_quizzes) else sections[vm.tab],
+                Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
+                color=if(headerOnGradient) Color.White else palette.onBackground)
+            FilledTonalIconButton(openSettings,colors=IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor=if(headerOnGradient) Color.White.copy(alpha=0.17f) else palette.secondaryContainer,
+                contentColor=if(headerOnGradient) Color.White else palette.onSecondaryContainer)) {
                 Icon(Icons.Default.Settings,labelResource(R.string.settings))
             }
         }
@@ -146,10 +175,14 @@ class MainActivity : ComponentActivity() {
                             horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(4.dp)
                         ) {
+                            val indicator by animateColorAsState(
+                                if(selected) palette.secondaryContainer else Color.Transparent,
+                                tween(180),label="selected tab")
                             Surface(shape=RoundedCornerShape(12.dp),
-                                color=if(selected) palette.secondaryContainer else Color.Transparent,
-                                contentColor=if(selected) palette.onSecondaryContainer else palette.onSurfaceVariant) {
-                                Box(Modifier.size(46.dp,28.dp),contentAlignment=Alignment.Center) {
+                                color=if(selected) Color.Transparent else indicator,
+                                contentColor=if(selected) Color.White else palette.onSurfaceVariant) {
+                                Box(Modifier.size(46.dp,28.dp).then(if(selected)
+                                    Modifier.background(Accent.values()[i].brush()) else Modifier),contentAlignment=Alignment.Center) {
                                     when(i) {
                                         0 -> Icon(Icons.Default.Home,null,Modifier.size(19.dp))
                                         1 -> Icon(Icons.Default.List,null,Modifier.size(19.dp))
@@ -172,12 +205,13 @@ class MainActivity : ComponentActivity() {
             ReviewCard(vm,activeCard,now,Modifier.padding(pad))
             return@Scaffold
         }
-        key(vm.tab) {
+        AnimatedContent(vm.tab,transitionSpec={ fadeIn(tween(160)) togetherWith fadeOut(tween(90)) },
+            label="section") { section ->
             val scroll=rememberScrollState()
             LaunchedEffect(vm.queue?.firstOrNull()?.id,vm.queue!=null,vm.quiz!=null,vm.answers.size) { scroll.scrollTo(0) }
             Column(Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                if (!vm.ready) CircularProgressIndicator() else when (vm.tab) {
+                if (!vm.ready) CircularProgressIndicator() else when (section) {
                     0 -> Today(vm,cards,now)
                     1 -> Library(vm,cards)
                     2 -> Tests(vm,cards,history,now)
@@ -188,6 +222,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     }
+    }
     if (vm.error.isNotEmpty()) AlertDialog(onDismissRequest={ vm.error="" }, title={ Text(labelResource(R.string.error)) },
         text={ Text(labelResource(R.string.save_error) + vm.error.removePrefix("Не удалось сохранить данные. ")) }, confirmButton={ TextButton({ vm.error="" }) { Text(labelResource(R.string.close)) } })
 }
@@ -196,49 +231,76 @@ class MainActivity : ComponentActivity() {
     val queue = vm.queue
     BackHandler(queue != null && !vm.busy) { vm.queue = null }
     if (queue == null) {
-        Panel(palette.secondaryContainer) {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text("${due.size}",style=MaterialTheme.typography.displayLarge,fontWeight=FontWeight.Bold,
-                    color=palette.onSecondaryContainer)
-                Text(labelResource(R.string.cards_due),style=MaterialTheme.typography.titleMedium,
-                    color=palette.onSecondaryContainer)
-            }
-            if(cards.isNotEmpty()) LinearProgressIndicator(
-                progress={ (cards.size-due.size).toFloat()/cards.size },
-                modifier=Modifier.fillMaxWidth(),color=ink,trackColor=palette.surfaceVariant)
-            if (due.isNotEmpty()) Action(labelResource(R.string.start_review)) { vm.startReview(due) }
+        val dueByDeck=remember(due) { due.groupingBy { it.deck }.eachCount() }
+        GradientPanel(accent=Accent.VIOLET) {
+            Text(labelResource(R.string.cards_due),style=MaterialTheme.typography.titleMedium,color=Color.White)
+            Text(due.size.toString(),style=MaterialTheme.typography.displayLarge,color=Color.White,fontWeight=FontWeight.Bold)
+            if(due.isNotEmpty()) Action(labelResource(R.string.start_review),onGradient=true) { vm.startReview(due) }
         }
-        Sub(labelResource(R.string.by_deck))
+        if(LocalDecks.current.isNotEmpty()) Text(labelResource(R.string.by_deck),
+            style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,color=palette.onBackground,
+            modifier=Modifier.padding(top=6.dp))
         LocalDecks.current.forEach { deck ->
-            Panel {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text(deck.title,Modifier.weight(1f)); Text("${due.count { it.deck == deck }}",fontSize=28.sp,fontWeight=FontWeight.Bold)
+            Surface(onClick={vm.libraryDeck=deck.name;vm.tab=1},modifier=Modifier.fillMaxWidth(),
+                shape=RoundedCornerShape(16.dp),color=palette.surface,
+                border=BorderStroke(1.dp,palette.outlineVariant.copy(alpha=0.5f))) {
+                Row(Modifier.fillMaxWidth().heightIn(min=64.dp).padding(horizontal=14.dp,vertical=8.dp),
+                    horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Surface(color=palette.secondaryContainer,shape=RoundedCornerShape(10.dp)) {
+                        Box(Modifier.size(34.dp),contentAlignment=Alignment.Center) {
+                            Icon(Icons.Default.List,null,tint=palette.onSecondaryContainer,modifier=Modifier.size(18.dp))
+                        }
+                    }
+                    Text(deck.title,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+                    Text((dueByDeck[deck] ?: 0).toString(),style=MaterialTheme.typography.titleMedium)
+                    Icon(Icons.Default.KeyboardArrowRight,null,tint=palette.onSurfaceVariant)
                 }
             }
         }
         if (cards.isEmpty()) Text(labelResource(R.string.add_your_first_card_in_the_cards_tab))
-        else if (due.isEmpty()) Text(labelResource(R.string.next_review) + nextLabel(cards.minOf { it.schedule.due },now))
+        val nextScheduled=cards.asSequence().map { it.schedule.due }.filter { it>now }.minOrNull()
+        if(nextScheduled!=null) NextReview(nextScheduled,now)
     } else if (queue.isEmpty() && vm.waiting.isNotEmpty()) {
         Head(labelResource(R.string.waiting))
-        Panel { Text(labelResource(R.string.next_review)+nextLabel(vm.waiting.minOf { it.schedule.due },now)) }
+        NextReview(vm.waiting.minOf { it.schedule.due },now)
         Action(labelResource(R.string.finish_session)) { vm.waiting=emptyList(); vm.queue=emptyList() }
     } else if (queue.isEmpty()) {
         Head(labelResource(R.string.session_complete))
-        Panel { Sub(labelResource(R.string.reviewed, vm.reviewed)); Text(labelResource(R.string.next_review) + nextLabel(cards.minOfOrNull { it.schedule.due },now)) }
+        Panel { Sub(labelResource(R.string.reviewed, vm.reviewed)) }
+        NextReview(cards.minOfOrNull { it.schedule.due },now)
         Action(labelResource(R.string.back_to_today)) { vm.queue = null }
     }
 }
 
 @Composable
+private fun NextReview(due: Long?,now: Long) {
+    Panel {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Surface(color=palette.secondaryContainer,shape=RoundedCornerShape(12.dp)) {
+                Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
+                    Icon(Icons.Default.DateRange,null,tint=palette.onSecondaryContainer)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(labelResource(R.string.next_review_title),color=palette.onSurfaceVariant,
+                    style=MaterialTheme.typography.labelLarge)
+                Text(nextLabel(due,now),color=palette.onSurface,style=MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+private data class ReviewFace(val card: Flashcard,val revealed: Boolean)
+
+@Composable
 private fun ReviewCard(vm: Session, card: Flashcard, now: Long, modifier: Modifier) {
     val revealed=vm.revealed
-    val background by animateColorAsState(
-        if(revealed) palette.secondaryContainer else palette.surface,
-        animationSpec=tween(200),label="review surface")
     BoxWithConstraints(modifier.fillMaxSize()) {
         val availableHeight=maxHeight
-        key(card.id, card.revision) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+        val scroll=rememberScrollState()
+        LaunchedEffect(card.id,card.revision) { scroll.scrollTo(0) }
+        Column {
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll)
                 .heightIn(min=availableHeight).padding(horizontal=20.dp,vertical=12.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,
                 verticalArrangement=Arrangement.SpaceBetween) {
@@ -246,42 +308,56 @@ private fun ReviewCard(vm: Session, card: Flashcard, now: Long, modifier: Modifi
                     val pending=vm.queue.orEmpty().size
                     Text(labelResource(R.string.card_of,vm.reviewed+1,vm.reviewed+pending),
                         style=MaterialTheme.typography.labelLarge,color=palette.onSurfaceVariant)
-                    LinearProgressIndicator(progress={vm.reviewed.toFloat()/(vm.reviewed+pending)},
+                    val reviewProgress by animateFloatAsState(
+                        vm.reviewed.toFloat()/(vm.reviewed+pending),tween(240),label="review progress")
+                    LinearProgressIndicator(progress={reviewProgress},
                         modifier=Modifier.fillMaxWidth(),color=ink,trackColor=palette.surfaceVariant)
                 }
                 Column(Modifier.fillMaxWidth().padding(vertical=20.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    run {
-                        val tapLabel=labelResource(if(revealed) R.string.hide_card_answer else R.string.tap_card)
+                    AnimatedContent(
+                        targetState=ReviewFace(card,revealed),
+                        contentKey={ it.card.id to it.card.revision },
+                        transitionSpec={
+                            (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it/14 })
+                                .togetherWith(fadeOut(tween(130)) + slideOutHorizontally(tween(130)) { -it/18 })
+                                .using(SizeTransform(clip=false))
+                        },label="next flashcard"
+                    ) { face ->
+                        val background by animateColorAsState(
+                            if(face.revealed) Accent.PINK.start else Accent.VIOLET.start,
+                            tween(200),label="review surface")
+                        val tapLabel=labelResource(if(face.revealed) R.string.hide_card_answer else R.string.tap_card)
                         Surface(
                             Modifier.fillMaxWidth(),
-                            shape=RoundedCornerShape(16.dp),color=background,contentColor=palette.onSurface,
+                            shape=RoundedCornerShape(24.dp),color=Color.Transparent,contentColor=Color.White,
                             border=BorderStroke(1.dp,palette.outlineVariant.copy(alpha=0.55f))
                         ) {
                             Column(Modifier.fillMaxWidth().heightIn(min=220.dp)
-                                .clickable(enabled=!vm.busy,onClickLabel=tapLabel,role=Role.Button) {
+                                .background(Brush.linearGradient(listOf(background,Accent.BLUE.end)))
+                                .clickable(enabled=!vm.busy && face.card==card,onClickLabel=tapLabel,role=Role.Button) {
                                     vm.revealed=!vm.revealed
                                 }.padding(22.dp),
                                 horizontalAlignment=Alignment.CenterHorizontally,
                                 verticalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterVertically)) {
-                                Text(listOf(card.deck.title,card.topic).filter { it.isNotBlank() }.joinToString(" · "),
-                                    style=MaterialTheme.typography.labelMedium,color=palette.onSurfaceVariant,
+                                Text(listOf(face.card.deck.title,face.card.topic).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style=MaterialTheme.typography.labelMedium,color=Color.White,
                                     textAlign=TextAlign.Center)
-                                Text(card.front,style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center)
-                                AnimatedVisibility(revealed,enter=fadeIn(tween(200)),exit=fadeOut(tween(120))) {
+                                Text(face.card.front,style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center)
+                                AnimatedVisibility(face.revealed,enter=fadeIn(tween(200)),exit=fadeOut(tween(120))) {
                                     Column(horizontalAlignment=Alignment.CenterHorizontally,
                                         verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                                        HorizontalDivider()
-                                        Text(card.back,style=MaterialTheme.typography.titleLarge,textAlign=TextAlign.Center)
-                                        if(card.example.isNotBlank()) Text(card.example,textAlign=TextAlign.Center)
+                                        HorizontalDivider(color=Color.White.copy(alpha=0.33f))
+                                        Text(face.card.back,style=MaterialTheme.typography.titleLarge,textAlign=TextAlign.Center)
+                                        if(face.card.example.isNotBlank()) Text(face.card.example,textAlign=TextAlign.Center)
                                     }
                                 }
-                                if(!revealed) Text(tapLabel,style=MaterialTheme.typography.labelMedium,
-                                    color=palette.onSurfaceVariant,textAlign=TextAlign.Center)
+                                if(!face.revealed) Text(tapLabel,style=MaterialTheme.typography.labelMedium,
+                                    color=Color.White,textAlign=TextAlign.Center)
                             }
                         }
                     }
-                    AnimatedVisibility(revealed,enter=fadeIn(tween(200)),exit=fadeOut(tween(120))) {
+                    AnimatedVisibility(revealed,enter=fadeIn(tween(200)) + expandVertically(tween(200)),exit=fadeOut(tween(100))) {
                         Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text(labelResource(R.string.how_easily_did_you_recall_it),style=MaterialTheme.typography.labelLarge)
                             Grade.values().toList().chunked(4).forEach { pair ->
@@ -297,7 +373,7 @@ private fun ReviewCard(vm: Session, card: Flashcard, now: Long, modifier: Modifi
                                                     Grade.GOOD -> R.string.good
                                                     Grade.EASY -> R.string.easy
                                                 }),fontSize=12.sp)
-                                                Text(intervalLabel(plan.due-now,LocalLabels.current.configuration.locales[0].language=="en"),style=MaterialTheme.typography.bodySmall)
+                                                Text(intervalLabel(plan.due-now,appLocale().language=="en"),style=MaterialTheme.typography.bodySmall)
                                             }
                                         }
                                     }

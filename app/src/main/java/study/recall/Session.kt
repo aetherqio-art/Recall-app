@@ -19,6 +19,7 @@ class Session(app: Application) : AndroidViewModel(app) {
     var ready by mutableStateOf(false)
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
+    var libraryDeck by mutableStateOf<String?>(null)
     var tab by mutableIntStateOf(0)
     var queue by mutableStateOf<List<Flashcard>?>(null)
     var reviewed by mutableIntStateOf(0)

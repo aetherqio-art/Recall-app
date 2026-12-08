@@ -8,6 +8,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 
 @Composable fun WeakTopics(events: List<Attempt>) {
     Sub(labelResource(R.string.weak_topics))
@@ -30,13 +36,25 @@ import androidx.compose.ui.Modifier
     if(quiz==null) {
         var settings by rememberSaveable { mutableStateOf(false) }
         var weaknesses by rememberSaveable { mutableStateOf(false) }
-        DeckPick(deck){deck=it}
+        Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            decks.forEach { option ->
+                Surface(color=if(option==deck) palette.secondaryContainer else palette.surface,
+                    contentColor=if(option==deck) palette.onSecondaryContainer else palette.onSurface,
+                    shape=RoundedCornerShape(14.dp)) {
+                    Row(Modifier.fillMaxWidth().selectable(option==deck,role=Role.RadioButton) { deck=option }
+                        .heightIn(min=48.dp).padding(horizontal=12.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        RadioButton(selected=option==deck,onClick=null)
+                        Text(option.title,style=MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
         val unique=pool.distinctBy { normalized(it.front) }
         val sizes=listOf(5,10,15).map { minOf(it,unique.size) }.distinct().filter { it>0 }
         if(sizes.isEmpty()) { Text(labelResource(R.string.add_cards_to_this_deck)); return }
         val count=sizes.minBy { kotlin.math.abs(it-size) }
-        Panel(palette.secondaryContainer) {
-        Sub(deck.title)
+        Panel {
         Action(labelResource(R.string.start_quiz, count)) {
             val weights=priorities(history.map { Signal(it.cardId,it.time,it.weak) },now)
             val picked=sample(unique,count){weights[it.id] ?: 1.0}
@@ -75,7 +93,10 @@ import androidx.compose.ui.Modifier
     }
     val q=quiz[index]
     Head(labelResource(R.string.question_of, index+1, quiz.size))
-    Panel(tint(q.card.deck)){ Text(q.card.topic.ifBlank { q.card.deck.title }); Head(q.card.front) }
+    GradientPanel(accent=Accent.PINK) {
+        Text(q.card.topic.ifBlank { q.card.deck.title },style=MaterialTheme.typography.labelMedium)
+        Text(q.card.front,style=MaterialTheme.typography.headlineMedium)
+    }
     if(q.choices.isNotEmpty()) q.choices.forEach { option->
         OutlinedButton({vm.answer(q,option,option==q.card.back)},Modifier.fillMaxWidth(),enabled=!vm.busy){Text(option)}
     } else {

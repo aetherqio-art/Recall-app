@@ -1,6 +1,8 @@
 package study.recall
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -20,12 +22,14 @@ fun Settings(dark: Boolean, language: String, changeMode: (Boolean)->Unit,
     val modeLabel = labelResource(R.string.night_mode)
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surface) {
-            Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            Column(Modifier.background(ambientGradient(Accent.PINK)).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
-                    verticalAlignment=Alignment.CenterVertically) {
-                    Head(labelResource(R.string.settings))
-                    TextButton(close) { Text(labelResource(R.string.done)) }
+                GradientPanel(accent=Accent.PINK) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Text(labelResource(R.string.settings),style=MaterialTheme.typography.headlineSmall)
+                        TextButton(close,colors=ButtonDefaults.textButtonColors(contentColor=Color.White)) { Text(labelResource(R.string.done)) }
+                    }
                 }
                 Panel(palette.surfaceContainer) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,

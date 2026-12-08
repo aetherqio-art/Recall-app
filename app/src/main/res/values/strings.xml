@@ -114,4 +114,9 @@
     <string name="no_data">No data</string>
     <string name="daily_results">Show daily results</string>
     <string name="hide_daily_results">Hide daily results</string>
+    <string name="clear_search">Clear search</string>
+    <string name="next_review_title">Next review</string>
+    <string name="library_count">Cards shown: %1$d</string>
+    <string name="active_days">Active days: %1$d of %2$d</string>
+    <string name="today_with_date">Today, %1$s</string>
 </resources>
